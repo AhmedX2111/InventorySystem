@@ -1,0 +1,131 @@
+﻿<!-- Views/Admin/Dashboard.cshtml -->
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    Layout = "_AdminLayout";
+}
+
+<div class="row">
+    <div class="col-md-3 mb-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title" id="totalProducts">0</h4>
+                        <p class="card-text">Total Products</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-cubes fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title" id="totalStockValue">$0</h4>
+                        <p class="card-text">Stock Value</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-dollar-sign fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title" id="todayInvoices">0</h4>
+                        <p class="card-text">Today's Invoices</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-receipt fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title" id="todaySales">$0</h4>
+                        <p class="card-text">Today's Sales</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-chart-line fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="/Admin/Products" class="btn btn-primary">
+                        <i class="fas fa-boxes me-2"></i>Manage Products
+                    </a>
+                    <a href="/Admin/Reports" class="btn btn-success">
+                        <i class="fas fa-chart-bar me-2"></i>View Reports
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Low Stock Alert</h5>
+            </div>
+            <div class="card-body">
+                <div id="lowStockAlert"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            loadDashboardStats();
+            setInterval(loadDashboardStats, 30000); // Refresh every 30 seconds
+        });
+
+        function loadDashboardStats() {
+            $.get('/Admin/GetDashboardStats', function(data) {
+                $('#totalProducts').text(data.totalProducts);
+                $('#totalStockValue').text('ج.م ' + formatCurrency(data.totalStockValue));
+                $('#todayInvoices').text(data.todayInvoices);
+                $('#todaySales').text('ج.م ' + formatCurrency(data.todaySales));
+
+                if (data.lowStockProducts && data.lowStockProducts.length > 0) {
+                    let html = '<div class="alert alert-warning"><h6 class="alert-heading">منتجات تحتاج إعادة تخزين:</h6><ul class="mb-0">';
+                    data.lowStockProducts.forEach(product => {
+                        html += `<li><strong>${product.name}</strong> - متبقي ${product.quantityInStock} فقط</li>`;
+                    });
+                    html += '</ul></div>';
+                    $('#lowStockAlert').html(html);
+                } else {
+                    $('#lowStockAlert').html('<div class="alert alert-success">جميع المنتجات مخزنة بشكل جيد!</div>');
+                }
+            });
+        }
+
+        function formatCurrency(amount) {
+            return parseFloat(amount).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
+        }
+    </script>
+}

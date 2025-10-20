@@ -1,0 +1,500 @@
+﻿@{
+    ViewData["Title"] = "Cashier POS";
+    Layout = "_CashierLayout";
+}
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">Point of Sale</h4>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Scan Barcode or Enter Manually</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control form-control-lg" id="barcodeInput"
+                               placeholder="Scan barcode here..." autofocus>
+                        <button class="btn btn-primary" type="button" id="addItemBtn">
+                            <i class="fas fa-plus me-2"></i>Add Item
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-striped" id="cartTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Product</th>
+                                <th>Price</th>
+                                <th width="120">Quantity</th>
+                                <th>Subtotal</th>
+                                <th width="80">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cartItems">
+                            <!-- Cart items will be added here -->
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" class="text-end fw-bold">Total:</td>
+                                <td class="fw-bold" id="cartTotal">$0.00</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success btn-lg" id="checkoutBtn" disabled>
+                        <i class="fas fa-print me-2"></i>Print Invoice
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">Quick Products</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group" id="quickProducts">
+                    <!-- Quick products will be loaded here -->
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">Current Session</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <span>Items in Cart:</span>
+                    <strong id="cartItemCount">0</strong>
+                </div>
+                <div class="d-flex justify-content-between mt-2">
+                    <span>Total Amount:</span>
+                    <strong id="sessionTotal">$0.00</strong>
+                </div>
+                <hr>
+                <button class="btn btn-outline-danger w-100" id="clearCartBtn">
+                    <i class="fas fa-trash me-2"></i>Clear Cart
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let cart = [];
+        let isProcessingScan = false;
+        let lastInputTime = 0;
+        let barcodeBuffer = '';
+
+        $(document).ready(function() {
+            loadQuickProducts();
+            focusBarcodeInput();
+            setupBarcodeScanner();
+            setupKeyboardShortcuts();
+
+            $('#addItemBtn').click(function() {
+                addItemByBarcode();
+            });
+
+            $('#clearCartBtn').click(clearCart);
+            $('#checkoutBtn').click(checkout);
+        });
+
+        function setupBarcodeScanner() {
+            // Handle rapid scanner input detection
+            $('#barcodeInput').on('keypress', function(e) {
+                const currentTime = new Date().getTime();
+
+                // Detect scanner input (rapid keystrokes < 50ms apart)
+                if (currentTime - lastInputTime < 50) {
+                    barcodeBuffer += String.fromCharCode(e.which);
+                } else {
+                    barcodeBuffer = String.fromCharCode(e.which);
+                }
+
+                lastInputTime = currentTime;
+
+                // Process when Enter is pressed (scanners usually send Enter)
+                if (e.which === 13) {
+                    e.preventDefault();
+                    if (barcodeBuffer.length > 0) {
+                        processBarcodeScan(barcodeBuffer);
+                        barcodeBuffer = '';
+                    } else {
+                        // Manual Enter key press
+                        addItemByBarcode();
+                    }
+                }
+            });
+        }
+
+        function setupKeyboardShortcuts() {
+            $(document).keydown(function(e) {
+                // Ctrl + F to focus barcode input
+                if (e.ctrlKey && e.key === 'f') {
+                    e.preventDefault();
+                    focusBarcodeInput();
+                }
+
+                // F2 for quick checkout
+                if (e.key === 'F2') {
+                    e.preventDefault();
+                    checkout();
+                }
+
+                // Escape to clear input
+                if (e.key === 'Escape') {
+                    $('#barcodeInput').val('').focus();
+                }
+            });
+        }
+
+        function processBarcodeScan(barcode) {
+            console.log('Scanner detected:', barcode);
+
+            // Show visual feedback
+            $('#barcodeInput').addClass('scanning').val(barcode);
+
+            // Process the scan after a brief delay for visual feedback
+            setTimeout(() => {
+                addItemByBarcode(barcode);
+                $('#barcodeInput').removeClass('scanning');
+            }, 100);
+        }
+
+        function focusBarcodeInput() {
+            $('#barcodeInput').focus();
+        }
+
+        function loadQuickProducts() {
+            // This would typically come from an API call
+            const quickProducts = [
+                { barcode: 'TOY001', name: 'Lego Classic Set', price: 29.99 },
+                { barcode: 'TOY002', name: 'Barbie Doll', price: 19.99 },
+                { barcode: 'TOY003', name: 'Remote Control Car', price: 39.99 },
+                { barcode: 'TOY004', name: 'Puzzle Game', price: 14.99 }
+            ];
+
+            let html = '';
+            quickProducts.forEach(product => {
+                html += `
+                    <button type="button" class="list-group-item list-group-item-action"
+                            onclick="addQuickProduct('${product.barcode}')">
+                        <div class="d-flex justify-content-between">
+                            <span>${product.name}</span>
+                            <span class="badge bg-primary">ج.م ${formatCurrency(product.price)}</span>
+                        </div>
+                    </button>
+                `;
+            });
+            $('#quickProducts').html(html);
+        }
+
+        function addQuickProduct(barcode) {
+            $('#barcodeInput').val(barcode);
+            addItemByBarcode();
+        }
+
+        function addItemByBarcode(manualBarcode = null) {
+            let barcode = '';
+
+            if (manualBarcode && typeof manualBarcode === 'string') {
+                barcode = manualBarcode.trim();
+            } else {
+                barcode = $('#barcodeInput').val().trim();
+            }
+
+            console.log('Processing barcode:', barcode);
+
+            if (!barcode) {
+                showScanFeedback('warning', 'من فضلك أدخل الباركود');
+                return;
+            }
+
+            if (isProcessingScan) {
+                return; // Prevent multiple simultaneous scans
+            }
+
+            isProcessingScan = true;
+
+            // Show loading state
+            $('#barcodeInput').prop('disabled', true).addClass('loading');
+
+            $.get('/Cashier/GetProductByBarcode?barcode=' + encodeURIComponent(barcode))
+                .done(function(response) {
+                    if (response.success) {
+                        addToCart(response.product);
+                        $('#barcodeInput').val('').focus();
+                        showScanFeedback('success', `✓ تم إضافة ${response.product.name}`);
+                        playScanSound();
+                    } else {
+                        showScanFeedback('error', '✗ ' + response.message);
+                        $('#barcodeInput').select().focus();
+                    }
+                })
+                .fail(function(xhr, status, error) {
+                    console.error('Barcode lookup failed:', error);
+                    showScanFeedback('error', '✗ خطأ في البحث عن المنتج');
+                    $('#barcodeInput').select().focus();
+                })
+                .always(function() {
+                    $('#barcodeInput').prop('disabled', false).removeClass('loading');
+                    isProcessingScan = false;
+                });
+        }
+
+        function showScanFeedback(type, message) {
+            // Remove any existing feedback
+            $('.scan-feedback').remove();
+
+            const alertClass = type === 'success' ? 'alert-success' :
+                             type === 'error' ? 'alert-danger' : 'alert-warning';
+
+            const feedbackHtml = `
+                <div class="scan-feedback alert ${alertClass} alert-dismissible fade show mt-2">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+
+            $('#barcodeInput').after(feedbackHtml);
+
+            // Auto-remove success messages after 2 seconds
+            if (type === 'success') {
+                setTimeout(() => {
+                    $('.scan-feedback').alert('close');
+                }, 2000);
+            }
+        }
+
+        function playScanSound() {
+            // Simple beep sound for successful scan
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.1);
+            } catch (e) {
+                console.log('Audio not supported');
+            }
+        }
+
+        function addToCart(product) {
+            const existingItem = cart.find(item => item.barcode === product.barcode);
+
+            if (existingItem) {
+                existingItem.quantity += 1;
+                existingItem.subtotal = existingItem.quantity * existingItem.price;
+            } else {
+                cart.push({
+                    id: product.id,
+                    barcode: product.barcode,
+                    name: product.name,
+                    price: product.price,
+                    quantity: 1,
+                    subtotal: product.price
+                });
+            }
+
+            updateCartDisplay();
+        }
+
+        function updateCartDisplay() {
+            let html = '';
+            let total = 0;
+            let itemCount = 0;
+
+            cart.forEach((item, index) => {
+                total += item.subtotal;
+                itemCount += item.quantity;
+
+                html += `
+                    <tr>
+                        <td>${item.name}</td>
+                        <td>ج.م ${formatCurrency(item.price)}</td>
+                        <td>
+                            <div class="input-group input-group-sm">
+                                <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${index}, -1)">-</button>
+                                <input type="number" class="form-control text-center" value="${item.quantity}"
+                                       onchange="setQuantity(${index}, this.value)" min="1">
+                                <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${index}, 1)">+</button>
+                            </div>
+                        </td>
+                        <td>ج.م ${formatCurrency(item.subtotal)}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-danger" onclick="removeFromCart(${index})" title="إزالة المنتج">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            $('#cartItems').html(html);
+            $('#cartTotal').text('ج.م ' + formatCurrency(total));
+            $('#sessionTotal').text('ج.م ' + formatCurrency(total));
+            $('#cartItemCount').text(itemCount);
+
+            $('#checkoutBtn').prop('disabled', cart.length === 0);
+        }
+
+        function updateQuantity(index, change) {
+            const item = cart[index];
+            const newQuantity = item.quantity + change;
+
+            if (newQuantity >= 1) {
+                item.quantity = newQuantity;
+                item.subtotal = item.quantity * item.price;
+                updateCartDisplay();
+            }
+        }
+
+        function setQuantity(index, quantity) {
+            const newQuantity = parseInt(quantity);
+            if (newQuantity >= 1) {
+                const item = cart[index];
+                item.quantity = newQuantity;
+                item.subtotal = item.quantity * item.price;
+                updateCartDisplay();
+            }
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            updateCartDisplay();
+            focusBarcodeInput();
+        }
+
+        function clearCart() {
+            if (cart.length > 0 && confirm('هل تريد تفريغ جميع العناصر من السلة؟')) {
+                cart = [];
+                updateCartDisplay();
+                focusBarcodeInput();
+                showScanFeedback('info', 'تم تفريغ السلة');
+            }
+        }
+
+        function checkout() {
+            if (cart.length === 0) {
+                showScanFeedback('warning', 'السلة فارغة!');
+                return;
+            }
+
+            const saleItems = cart.map(item => ({
+                barcode: item.barcode,
+                quantity: item.quantity
+            }));
+
+            // Show loading state
+            $('#checkoutBtn').prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-2"></i>جاري المعالجة...');
+
+            $.ajax({
+                url: '/Cashier/CreateInvoice',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(saleItems),
+                success: function(response) {
+                    if (response.success) {
+                        // Show success message
+                        showScanFeedback('success', `تم إنشاء الفاتورة رقم ${response.invoiceNumber} بنجاح!`);
+
+                        // Open print window
+                        const printWindow = window.open('/Cashier/PrintInvoice/' + response.invoiceId, '_blank');
+
+                        // Clear cart and reset
+                        cart = [];
+                        updateCartDisplay();
+                        focusBarcodeInput();
+                    } else {
+                        showScanFeedback('error', 'خطأ: ' + response.message);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('AJAX Error:', error);
+                    showScanFeedback('error', 'حدث خطأ في الشبكة. من فضلك حاول مرة أخرى.');
+                },
+                complete: function() {
+                    // Reset button state
+                    $('#checkoutBtn').prop('disabled', cart.length === 0).html('<i class="fas fa-print me-2"></i>طباعة الفاتورة');
+                }
+            });
+        }
+
+        function formatCurrency(amount) {
+            return parseFloat(amount).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
+        }
+
+        // Console help for keyboard shortcuts
+        console.log('اختصارات لوحة المفاتيح المتاحة:');
+        console.log('Ctrl+F - التركيز على حقل الباركود');
+        console.log('F2 - إنهاء الشراء وطباعة الفاتورة');
+        console.log('Esc - مسح حقل الباركود');
+    </script>
+
+    <style>
+        .loading {
+            background-color: #f8f9fa !important;
+            border-color: #0d6efd !important;
+        }
+
+        .scanning {
+            animation: scanGlow 1s ease-in-out;
+        }
+
+        @@keyframes scanGlow {
+            0% {
+                box-shadow: 0 0 5px rgba(25, 135, 84, 0.5);
+            }
+
+            50% {
+                box-shadow: 0 0 20px rgba(25, 135, 84, 0.8);
+            }
+
+            100% {
+                box-shadow: 0 0 5px rgba(25, 135, 84, 0.5);
+            }
+        }
+
+        .scan-feedback {
+            transition: all 0.3s ease;
+        }
+
+        #barcodeInput:focus {
+            border-color: #198754;
+            box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.25);
+        }
+
+        /* RTL Support for Arabic */
+        .table th {
+            text-align: right;
+        }
+
+        .input-group {
+            direction: ltr;
+        }
+
+        .list-group-item {
+            text-align: right;
+        }
+    </style>
+}

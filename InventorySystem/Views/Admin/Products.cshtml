@@ -1,0 +1,204 @@
+﻿@model IEnumerable<InventorySystem.Models.Product>
+@{
+    ViewData["Title"] = "Product Management";
+    Layout = "_AdminLayout";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Product Management</h2>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addProductModal">
+        <i class="fas fa-plus me-2"></i>Add New Product
+    </button>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-light">
+            <div class="card-body text-center">
+                <h5 class="card-title">@Model.Count()</h5>
+                <p class="card-text">Total Products</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-light">
+            <div class="card-body text-center">
+                <h5 class="card-title">$@Model.Sum(p => p.QuantityInStock * p.Price).ToString("N2")</h5>
+                <p class="card-text">Total Stock Value</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-light">
+            <div class="card-body text-center">
+                <h5 class="card-title">@Model.Sum(p => p.QuantityInStock)</h5>
+                <p class="card-text">Total Items in Stock</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-light">
+            <div class="card-body text-center">
+                <h5 class="card-title">@Model.Count(p => p.QuantityInStock < 10)</h5>
+                <p class="card-text">Low Stock Items</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Barcode</th>
+                        <th>Product Name</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Stock Value</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var product in Model)
+                    {
+                        <tr>
+                            <td><span class="badge bg-secondary">@product.Barcode</span></td>
+                            <td>@product.Name</td>
+                            <td>$@product.Price.ToString("N2")</td>
+                            <td>
+                                <span class="badge @(product.QuantityInStock < 10 ? "bg-warning" : "bg-success")">
+                                    @product.QuantityInStock
+                                </span>
+                            </td>
+                            <td>$@((product.QuantityInStock * product.Price).ToString("N2"))</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-primary edit-product"
+                                        data-id="@product.Id"
+                                        data-barcode="@product.Barcode"
+                                        data-name="@product.Name"
+                                        data-price="@product.Price"
+                                        data-stock="@product.QuantityInStock">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger delete-product"
+                                        data-id="@product.Id" data-name="@product.Name">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal fade" id="addProductModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="/Admin/AddProduct">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Barcode</label>
+                        <input type="text" class="form-control" name="Barcode" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Product Name</label>
+                        <input type="text" class="form-control" name="Name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Price</label>
+                        <input type="number" step="0.01" class="form-control" name="Price" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity in Stock</label>
+                        <input type="number" class="form-control" name="QuantityInStock" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal fade" id="editProductModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="/Admin/UpdateProduct">
+                <input type="hidden" name="Id" id="editProductId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Barcode</label>
+                        <input type="text" class="form-control" name="Barcode" id="editBarcode" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Product Name</label>
+                        <input type="text" class="form-control" name="Name" id="editName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Price</label>
+                        <input type="number" step="0.01" class="form-control" name="Price" id="editPrice" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity in Stock</label>
+                        <input type="number" class="form-control" name="QuantityInStock" id="editStock" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            // Edit product
+            $('.edit-product').click(function() {
+                var id = $(this).data('id');
+                var barcode = $(this).data('barcode');
+                var name = $(this).data('name');
+                var price = $(this).data('price');
+                var stock = $(this).data('stock');
+
+                $('#editProductId').val(id);
+                $('#editBarcode').val(barcode);
+                $('#editName').val(name);
+                $('#editPrice').val(price);
+                $('#editStock').val(stock);
+
+                $('#editProductModal').modal('show');
+            });
+
+            // Delete product
+            $('.delete-product').click(function() {
+                var id = $(this).data('id');
+                var name = $(this).data('name');
+
+                if (confirm('Are you sure you want to delete "' + name + '"?')) {
+                    $.post('/Admin/DeleteProduct', { id: id }, function() {
+                        location.reload();
+                    });
+                }
+            });
+        });
+    </script>
+}

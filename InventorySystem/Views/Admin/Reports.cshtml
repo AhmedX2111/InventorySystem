@@ -1,0 +1,96 @@
+﻿@model IEnumerable<InventorySystem.Models.Invoice>
+@{
+    ViewData["Title"] = "Daily Reports";
+    Layout = "_AdminLayout";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Daily Sales Report - @DateTime.Today.ToString("MMMM dd, yyyy")</h2>
+    <div>
+        <a href="/Admin/ExportDailyReport" class="btn btn-success me-2">
+            <i class="fas fa-file-csv me-2"></i>Export CSV
+        </a>
+        <form method="post" action="/Admin/ResetTodayData" class="d-inline">
+            <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to reset today\\'s data? This cannot be undone.')">
+                <i class="fas fa-trash me-2"></i>Reset Today's Data
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <h3>@Model.Count()</h3>
+                <p>Total Invoices</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <h3>@Model.Sum(i => i.InvoiceItems.Sum(ii => ii.Quantity))</h3>
+                <p>Total Items Sold</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <h3>$@Model.Sum(i => i.TotalAmount).ToString("N2")</h3>
+                <p>Total Sales</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Today's Invoices</h5>
+    </div>
+    <div class="card-body">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Invoice #</th>
+                            <th>Time</th>
+                            <th>Cashier</th>
+                            <th>Items</th>
+                            <th>Total Amount</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var invoice in Model)
+                        {
+                            <tr>
+                                <td>@invoice.InvoiceNumber</td>
+                                <td>@invoice.Date.ToString("hh:mm tt")</td>
+                                <td>@invoice.CashierName</td>
+                                <td>@invoice.InvoiceItems.Sum(ii => ii.Quantity)</td>
+                                <td>$@invoice.TotalAmount.ToString("N2")</td>
+                                <td>
+                                    <a href="/Cashier/PrintInvoice/@invoice.Id" target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-print me-1"></i>Print
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-4">
+                <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No invoices for today</h5>
+                <p class="text-muted">Sales will appear here once cashiers start creating invoices.</p>
+            </div>
+        }
+    </div>
+</div>
